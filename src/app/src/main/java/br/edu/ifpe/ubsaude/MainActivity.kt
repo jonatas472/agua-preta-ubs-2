@@ -38,22 +38,28 @@ class MainActivity : ComponentActivity() {
 
         val database = AppDatabase.getDatabase(this)
         val repository = AgendamentoRepository(database.agendamentoDao())
+        val autenticacaoRepository = FirebaseAutenticacaoRepository(this)
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(AgendamentoViewModel::class.java)) {
                     return AgendamentoViewModel(repository) as T
                 }
+                if (modelClass.isAssignableFrom(AutenticacaoViewModel::class.java)) {
+                    return AutenticacaoViewModel(autenticacaoRepository) as T
+                }
                 throw IllegalArgumentException("ViewModel não reconhecido: ${modelClass.name}")
             }
         }
         val agendamentoViewModel =
             ViewModelProvider(this, factory)[AgendamentoViewModel::class.java]
+        val autenticacaoViewModel =
+            ViewModelProvider(this, factory)[AutenticacaoViewModel::class.java]
         val servicoViewModel = ViewModelProvider(this)[ServicoViewModel::class.java]
 
         setContent {
             UBSTheme {
-                UBSAppContent(agendamentoViewModel, servicoViewModel)
+                UBSAppContent(agendamentoViewModel, servicoViewModel, autenticacaoViewModel, this)
             }
         }
     }
@@ -62,7 +68,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun UBSAppContent(
     agendamentoViewModel: AgendamentoViewModel,
-    servicoViewModel: ServicoViewModel
+    servicoViewModel: ServicoViewModel,
+    autenticacaoViewModel: AutenticacaoViewModel,
+    activity: ComponentActivity
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -74,6 +82,7 @@ fun UBSAppContent(
     val servicos by servicoViewModel.servicos.collectAsState()
     val erroAoCarregarServicos by servicoViewModel.erroAoCarregar.collectAsState()
     val carregandoServicos by servicoViewModel.carregando.collectAsState()
+    val estadoAutenticacao by autenticacaoViewModel.estado.collectAsState()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var enlargedText by rememberSaveable { mutableStateOf(false) }
@@ -122,7 +131,8 @@ fun UBSAppContent(
                             agendamentoViewModel = agendamentoViewModel,
                             servicos = servicos,
                             carregandoServicos = carregandoServicos,
-                            erroAoCarregarServicos = erroAoCarregarServicos
+                            erroAoCarregarServicos = erroAoCarregarServicos,
+                            usuarioResponsavel = estadoAutenticacao.usuario
                         )
                     }
                     composable("confirmacao") {
@@ -145,7 +155,13 @@ fun UBSAppContent(
                         )
                     }
                     composable("perfil") {
-                        ProfileScreen(navController, agendamentos.firstOrNull())
+                        ProfileScreen(
+                            navController = navController,
+                            ultimoAgendamento = agendamentos.firstOrNull(),
+                            estadoAutenticacao = estadoAutenticacao,
+                            onEntrar = { autenticacaoViewModel.entrar(activity) },
+                            onSair = autenticacaoViewModel::sair
+                        )
                     }
                     composable("acessibilidade") {
                         AccessibilityScreen(
