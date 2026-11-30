@@ -97,7 +97,7 @@ fun UBSAppContent(
         ) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                containerColor = Color.White,
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
                 bottomBar = {
                     if (currentRoute != "confirmacao") UBSBottomNavigation(navController, currentRoute)
                 }

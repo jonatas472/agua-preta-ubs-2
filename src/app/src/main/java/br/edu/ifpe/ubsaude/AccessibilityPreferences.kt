@@ -5,6 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import br.edu.ifpe.ubsaude.ui.theme.GreenLight
 import br.edu.ifpe.ubsaude.ui.theme.GreenPrimary
+import br.edu.ifpe.ubsaude.ui.theme.Outline
 
 data class AccessibilityPreferences(
     val enlargedText: Boolean = false,
@@ -21,7 +22,7 @@ fun accessiblePrimaryColor(): Color =
 /** Mantém os contornos visíveis em cartões e controles no modo de alto contraste. */
 @Composable
 fun accessibleBorderColor(): Color =
-    if (LocalAccessibilityPreferences.current.highContrast) Color.Black else Color.LightGray
+    if (LocalAccessibilityPreferences.current.highContrast) Color.Black else Outline
 
 /** Remove o preenchimento verde dos botões para preservar contraste preto no modo acessível. */
 @Composable

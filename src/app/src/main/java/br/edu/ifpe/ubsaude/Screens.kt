@@ -62,13 +62,16 @@ fun HomeScreen(
             CenterAlignedTopAppBar(
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.header_unit), fontSize = 11.sp, color = Color.Black)
                         Image(
                             painter = painterResource(id = R.drawable.logo_ubs),
                             contentDescription = "Logo UBS+",
-                            modifier = Modifier.height(28.dp).background(Color.White)
+                            modifier = Modifier.height(36.dp).background(Color.White)
                         )
-                        Text(stringResource(R.string.header_location), fontSize = 10.sp, color = Color.Black)
+                        Text(
+                            stringResource(R.string.header_location),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.Black
+                        )
                     }
                 },
                 navigationIcon = {
@@ -90,7 +93,8 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .background(Color.White)
-                .padding(16.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Card de Próximo Agendamento
@@ -100,8 +104,7 @@ fun HomeScreen(
 
             Text(
                 text = stringResource(R.string.menu_title),
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleMedium,
                 color = Color.Black,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -141,12 +144,7 @@ fun NextAppointmentCard(
     carregando: Boolean,
     erroAoCarregar: Boolean
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(2.dp, accessiblePrimaryColor())
-    ) {
+    UbsCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -193,9 +191,10 @@ fun NextAppointmentCard(
 fun ActionButtonBig(text: String, icon: ImageVector, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(84.dp),
+        modifier = Modifier.fillMaxWidth().height(72.dp),
         color = accessibleButtonColor(),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, accessiblePrimaryColor())
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically, 
@@ -400,7 +399,7 @@ fun ScheduleScreen(
                 Text(stringResource(R.string.error_save_appointment), color = MaterialTheme.colorScheme.error)
             }
 
-            Button(
+            UbsPrimaryButton(
                 onClick = {
                     agendamentoViewModel.salvar(
                         Agendamento(
@@ -413,10 +412,6 @@ fun ScheduleScreen(
                         servicos.map { it.nome }.toSet()
                     )
                 },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accessibleButtonColor()),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, accessiblePrimaryColor()),
                 enabled = !estado.salvando && !carregandoServicos && !erroAoCarregarServicos && servicos.isNotEmpty()
             ) {
                 Text(
@@ -441,7 +436,8 @@ fun ConfirmationScreen(navController: NavController, viewModel: AgendamentoViewM
         navController.popBackStack()
     }
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.White).padding(24.dp),
+        modifier = Modifier.fillMaxSize().background(Color.White)
+            .verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -468,12 +464,7 @@ fun ConfirmationScreen(navController: NavController, viewModel: AgendamentoViewM
         
         Spacer(modifier = Modifier.height(32.dp))
         
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, Color.LightGray)
-        ) {
+        UbsCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(stringResource(R.string.card_summary), fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 18.sp)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray)
@@ -512,15 +503,11 @@ fun ConfirmationScreen(navController: NavController, viewModel: AgendamentoViewM
         
         Spacer(modifier = Modifier.height(48.dp))
         
-        Button(
+        UbsPrimaryButton(
             onClick = {
                 viewModel.limparResultado()
                 navController.navigate("home") { popUpTo("home") { inclusive = true } }
             },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = accessibleButtonColor(), contentColor = Color.Black),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, accessiblePrimaryColor())
         ) {
             Text(stringResource(R.string.btn_back_home), fontWeight = FontWeight.Bold, color = Color.Black)
         }
@@ -565,12 +552,7 @@ fun ServicesScreen(
                     Text(stringResource(R.string.no_services), color = Color.Black)
                 }
                 else -> items(servicos) { item ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Color.LightGray),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
+                    UbsCard(modifier = Modifier.fillMaxWidth()) {
                         ListItem(
                             headlineContent = {
                                 Text(item.nome, fontWeight = FontWeight.Bold, color = Color.Black)
@@ -647,12 +629,7 @@ fun MyAppointmentsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(agendamentos, key = { it.id }) { agendamento ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Color.LightGray),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
+                        UbsCard(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(20.dp)) {
                                 Text(
                                     stringResource(R.string.appointment_patient, agendamento.nome),
@@ -686,12 +663,8 @@ fun MyAppointmentsScreen(
                 }
             }
 
-            Button(
+            UbsPrimaryButton(
                 onClick = { navController.navigate("agendamento") },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accessibleButtonColor(), contentColor = Color.Black),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, accessiblePrimaryColor())
             ) {
                 Text(stringResource(R.string.btn_schedule), fontWeight = FontWeight.Bold, color = Color.Black)
             }
@@ -738,12 +711,7 @@ fun ProfileScreen(navController: NavController, ultimoAgendamento: Agendamento?)
             
             Spacer(modifier = Modifier.height(40.dp))
             
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color.LightGray),
-                shape = RoundedCornerShape(16.dp)
-            ) {
+            UbsCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
                         stringResource(R.string.last_appointment),
