@@ -10,9 +10,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class EstadoAgendamento(
     val agendamentoSalvo: Agendamento? = null,
@@ -49,8 +52,64 @@ class AgendamentoViewModel(private val repository: AgendamentoRepository) : View
     private val _estado = MutableStateFlow(EstadoAgendamento())
     val estado = _estado.asStateFlow()
 
+    private val _rascunho = MutableStateFlow(AgendamentoRascunho())
+    val rascunho: StateFlow<AgendamentoRascunho> = _rascunho.asStateFlow()
+    private val _rascunhoPronto = MutableStateFlow(false)
+    val rascunhoPronto: StateFlow<Boolean> = _rascunhoPronto.asStateFlow()
+    private val _erroRascunho = MutableStateFlow(false)
+    val erroRascunho: StateFlow<Boolean> = _erroRascunho.asStateFlow()
+    private val rascunhoMutex = Mutex()
+
     init {
         carregarAgendamentos()
+        observarRascunho()
+    }
+
+    private fun observarRascunho() {
+        viewModelScope.launch {
+            try {
+                _rascunho.value = repository.rascunho.first() ?: AgendamentoRascunho()
+                _rascunhoPronto.value = true
+                _erroRascunho.value = false
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e(TAG, "Não foi possível recuperar o rascunho do agendamento.", exception)
+                _erroRascunho.value = true
+                _rascunhoPronto.value = true
+            }
+        }
+    }
+
+    fun atualizarRascunho(transformar: (AgendamentoRascunho) -> AgendamentoRascunho) {
+        if (!_rascunhoPronto.value) return
+        _rascunho.value = transformar(_rascunho.value).copy(id = 1)
+        viewModelScope.launch {
+            try {
+                rascunhoMutex.withLock { repository.salvarRascunho(_rascunho.value) }
+                _erroRascunho.value = false
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e(TAG, "Não foi possível persistir o rascunho do agendamento.", exception)
+                _erroRascunho.value = true
+            }
+        }
+    }
+
+    fun descartarRascunho() {
+        viewModelScope.launch {
+            try {
+                rascunhoMutex.withLock { repository.apagarRascunho() }
+                _rascunho.value = AgendamentoRascunho()
+                _erroRascunho.value = false
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e(TAG, "Não foi possível descartar o rascunho do agendamento.", exception)
+                _erroRascunho.value = true
+            }
+        }
     }
 
     /** Observa novamente o Room e publica vazio, erro ou os dados carregados. */
@@ -100,8 +159,9 @@ class AgendamentoViewModel(private val repository: AgendamentoRepository) : View
         _estado.value = EstadoAgendamento(salvando = true)
         viewModelScope.launch {
             try {
-                val id = repository.salvar(agendamento)
+                val id = rascunhoMutex.withLock { repository.salvar(agendamento) }
                 _estado.value = if (id in 1..Int.MAX_VALUE.toLong()) {
+                    _rascunho.value = AgendamentoRascunho()
                     EstadoAgendamento(agendamentoSalvo = agendamento.copy(id = id.toInt()))
                 } else {
                     Log.e(TAG, "O Room retornou um identificador inválido para o agendamento: $id")

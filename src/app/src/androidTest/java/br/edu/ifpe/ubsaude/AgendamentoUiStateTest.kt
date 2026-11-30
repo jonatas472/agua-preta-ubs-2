@@ -13,6 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
@@ -184,8 +185,22 @@ class AgendamentoUiStateTest {
         fonte: () -> Flow<List<Agendamento>>
     ): AgendamentoViewModel {
         val dao = object : AgendamentoDao {
+            private val rascunho = MutableStateFlow<AgendamentoRascunho?>(null)
+
             override suspend fun inserir(agendamento: Agendamento): Long = 1L
             override fun listar(): Flow<List<Agendamento>> = fonte()
+            override fun observarRascunho(): Flow<AgendamentoRascunho?> = rascunho
+            override suspend fun salvarRascunho(rascunho: AgendamentoRascunho) {
+                this.rascunho.value = rascunho
+            }
+            override suspend fun apagarRascunho() {
+                rascunho.value = null
+            }
+            override suspend fun confirmar(agendamento: Agendamento): Long {
+                val id = inserir(agendamento)
+                apagarRascunho()
+                return id
+            }
         }
         return AgendamentoViewModel(AgendamentoRepository(dao)).also {
             viewModelStore.put("agendamento", it)

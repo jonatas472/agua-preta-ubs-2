@@ -1,6 +1,7 @@
 package br.edu.ifpe.ubsaude
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 
 /**
@@ -14,5 +15,10 @@ data class Agendamento(
     val data: String,
     val cartaoSUS: String,
     val horario: String,
-    val servico: String
+    val servico: String,
+    val responsavelUid: String? = null,
+    val responsavelNome: String? = null,
+    val responsavelEmail: String? = null,
+    @ColumnInfo(defaultValue = "1")
+    val pacienteEhResponsavel: Boolean = true
 )
