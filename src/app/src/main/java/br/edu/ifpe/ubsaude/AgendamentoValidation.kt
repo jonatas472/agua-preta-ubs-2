@@ -11,7 +11,9 @@ object AgendamentoValidation {
         CARTAO_SUS(R.string.error_sus_invalid),
         DATA(R.string.error_date_invalid),
         HORARIO(R.string.error_time_invalid),
-        SERVICO(R.string.error_service_required)
+        SERVICO(R.string.error_service_required),
+        DATA_INDISPONIVEL(R.string.error_date_unavailable),
+        HORARIO_OCUPADO(R.string.error_time_occupied)
     }
 
     /** Retorna a primeira mensagem que explica por que o formulário não pode ser salvo. */
