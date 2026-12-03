@@ -11,8 +11,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * Fronteira de Arquivo: Banco local Room usado pelas funcionalidades do aplicativo.
  */
 @Database(
-    entities = [Cadastro::class, Agendamento::class, Servico::class],
-    version = 3,
+    entities = [Cadastro::class, Agendamento::class, AgendamentoRascunho::class, Servico::class],
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -55,6 +55,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE `Agendamento` ADD COLUMN `responsavelUid` TEXT")
+                database.execSQL("ALTER TABLE `Agendamento` ADD COLUMN `responsavelNome` TEXT")
+                database.execSQL("ALTER TABLE `Agendamento` ADD COLUMN `responsavelEmail` TEXT")
+                database.execSQL(
+                    "ALTER TABLE `Agendamento` ADD COLUMN `pacienteEhResponsavel` INTEGER NOT NULL DEFAULT 1"
+                )
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `AgendamentoRascunho` (" +
+                        "`id` INTEGER NOT NULL, " +
+                        "`nomePaciente` TEXT NOT NULL, " +
+                        "`cartaoSUS` TEXT NOT NULL, " +
+                        "`data` TEXT NOT NULL, " +
+                        "`horario` TEXT NOT NULL, " +
+                        "`servico` TEXT NOT NULL, " +
+                        "`pacienteEhResponsavel` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         private val DATABASE_CALLBACK = object : RoomDatabase.Callback() {
             // Preenche a tabela recém-criada com os exemplos já usados na interface.
             override fun onCreate(database: SupportSQLiteDatabase) {
@@ -90,7 +112,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "ubs_database"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .addCallback(DATABASE_CALLBACK)
                     .build().also { instance = it }
             }

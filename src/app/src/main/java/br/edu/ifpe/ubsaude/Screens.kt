@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,9 +52,8 @@ import kotlinx.coroutines.flow.collect
 @Composable
 fun HomeScreen(
     navController: NavController,
-    agendamentos: List<Agendamento>,
-    carregando: Boolean,
-    erroAoCarregar: Boolean,
+    estadoAgendamentos: UiState<List<Agendamento>>,
+    onTentarNovamente: () -> Unit,
     onOpenDrawer: () -> Unit
 ) {
     Scaffold(
@@ -94,7 +94,7 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Card de Próximo Agendamento
-            NextAppointmentCard(agendamentos.firstOrNull(), carregando, erroAoCarregar)
+            NextAppointmentCard(estadoAgendamentos, onTentarNovamente)
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -137,9 +137,8 @@ fun HomeScreen(
 
 @Composable
 fun NextAppointmentCard(
-    agendamento: Agendamento?,
-    carregando: Boolean,
-    erroAoCarregar: Boolean
+    estadoAgendamentos: UiState<List<Agendamento>>,
+    onTentarNovamente: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -158,31 +157,50 @@ fun NextAppointmentCard(
                 Icon(Icons.Default.DateRange, contentDescription = null, tint = accessiblePrimaryColor())
             }
             Spacer(modifier = Modifier.height(12.dp))
-            when {
-                carregando -> Text(stringResource(R.string.loading_appointments), color = Color.Black)
-                erroAoCarregar -> Text(stringResource(R.string.error_loading_appointments), color = Color.Black)
-                agendamento == null -> Text(
+            when (estadoAgendamentos) {
+                UiState.Carregando -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp).testTag("home_loading_indicator")
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(stringResource(R.string.loading_appointments), color = Color.Black)
+                }
+                UiState.Vazio -> Text(
                     stringResource(R.string.no_schedules),
                     color = Color.Black,
                     fontSize = 14.sp
                 )
-                else -> {
+                is UiState.Erro -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        stringResource(R.string.appointment_patient, agendamento.nome),
-                        color = Color.Black,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                        stringResource(estadoAgendamentos.mensagemRecurso),
+                        color = MaterialTheme.colorScheme.error
                     )
-                    Text(
-                        stringResource(R.string.appointment_service, agendamento.servico),
-                        color = Color.Black,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        stringResource(R.string.appointment_date_time, agendamento.data, agendamento.horario),
-                        color = Color.Black,
-                        fontSize = 14.sp
-                    )
+                    OutlinedButton(onClick = onTentarNovamente) {
+                        Text(stringResource(R.string.btn_retry))
+                    }
+                }
+                is UiState.Sucesso -> {
+                    val agendamento = estadoAgendamentos.dados.firstOrNull()
+                    if (agendamento == null) {
+                        Text(stringResource(R.string.no_schedules), color = Color.Black, fontSize = 14.sp)
+                    } else {
+                        Text(
+                            stringResource(R.string.appointment_patient, agendamento.nome),
+                            color = Color.Black,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            stringResource(R.string.appointment_service, agendamento.servico),
+                            color = Color.Black,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            stringResource(R.string.appointment_date_time, agendamento.data, agendamento.horario),
+                            color = Color.Black,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             }
         }
@@ -238,14 +256,14 @@ fun ScheduleScreen(
     agendamentoViewModel: AgendamentoViewModel,
     servicos: List<Servico>,
     carregandoServicos: Boolean,
-    erroAoCarregarServicos: Boolean
+    erroAoCarregarServicos: Boolean,
+    usuarioResponsavel: UsuarioAutenticado?
 ) {
-    var nome by remember { mutableStateOf("") }
-    var sus by remember { mutableStateOf("") }
-    var data by remember { mutableStateOf("") }
-    var hora by remember { mutableStateOf("") }
-    var servico by remember { mutableStateOf("") }
     var menuServicosAberto by remember { mutableStateOf(false) }
+    var confirmarDescarte by remember { mutableStateOf(false) }
+    val rascunho by agendamentoViewModel.rascunho.collectAsState()
+    val rascunhoPronto by agendamentoViewModel.rascunhoPronto.collectAsState()
+    val erroRascunho by agendamentoViewModel.erroRascunho.collectAsState()
     val estado by agendamentoViewModel.estado.collectAsState()
 
     LaunchedEffect(agendamentoViewModel) {
@@ -279,12 +297,22 @@ fun ScheduleScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(stringResource(R.string.schedule_description), color = Color.Black)
+            if (!rascunhoPronto) CircularProgressIndicator()
+            if (erroRascunho) {
+                Text(stringResource(R.string.error_appointment_draft), color = MaterialTheme.colorScheme.error)
+            }
 
             OutlinedTextField(
-                value = nome, onValueChange = { nome = it },
+                value = rascunho.nomePaciente,
+                onValueChange = {
+                    agendamentoViewModel.atualizarRascunho { draft ->
+                        draft.copy(nomePaciente = it)
+                    }
+                },
                 label = { Text(stringResource(R.string.label_name), color = Color.Black) },
                 placeholder = { Text(stringResource(R.string.placeholder_name)) },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = rascunhoPronto && !estado.salvando,
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.Black,
@@ -298,10 +326,17 @@ fun ScheduleScreen(
             )
             
             OutlinedTextField(
-                value = sus, onValueChange = { sus = it.filter(Char::isDigit).take(15) },
+                value = rascunho.cartaoSUS,
+                onValueChange = {
+                    val cartaoSUS = it.filter(Char::isDigit).take(15)
+                    agendamentoViewModel.atualizarRascunho { draft ->
+                        draft.copy(cartaoSUS = cartaoSUS)
+                    }
+                },
                 label = { Text(stringResource(R.string.label_sus), color = Color.Black) },
                 placeholder = { Text(stringResource(R.string.placeholder_sus)) },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = rascunhoPronto && !estado.salvando,
                 shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -315,10 +350,17 @@ fun ScheduleScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = data, onValueChange = { data = AgendamentoValidation.formatarData(it) },
+                    value = rascunho.data,
+                    onValueChange = {
+                        val data = AgendamentoValidation.formatarData(it)
+                        agendamentoViewModel.atualizarRascunho { draft ->
+                            draft.copy(data = data)
+                        }
+                    },
                     label = { Text(stringResource(R.string.label_date), color = Color.Black) },
                     placeholder = { Text(stringResource(R.string.placeholder_date)) },
                     modifier = Modifier.weight(1f),
+                    enabled = rascunhoPronto && !estado.salvando,
                     shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -330,10 +372,17 @@ fun ScheduleScreen(
                     leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = accessiblePrimaryColor()) }
                 )
                 OutlinedTextField(
-                    value = hora, onValueChange = { hora = AgendamentoValidation.formatarHorario(it) },
+                    value = rascunho.horario,
+                    onValueChange = {
+                        val horario = AgendamentoValidation.formatarHorario(it)
+                        agendamentoViewModel.atualizarRascunho { draft ->
+                            draft.copy(horario = horario)
+                        }
+                    },
                     label = { Text(stringResource(R.string.label_time), color = Color.Black) },
                     placeholder = { Text(stringResource(R.string.placeholder_time)) },
                     modifier = Modifier.weight(1f),
+                    enabled = rascunhoPronto && !estado.salvando,
                     shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -348,11 +397,13 @@ fun ScheduleScreen(
 
             Box {
                 OutlinedTextField(
-                    value = servico,
+                    value = rascunho.servico,
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(stringResource(R.string.label_service), color = Color.Black) },
-                    modifier = Modifier.fillMaxWidth().clickable { menuServicosAberto = true },
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        if (rascunhoPronto && !estado.salvando) menuServicosAberto = true
+                    },
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.Black,
@@ -376,7 +427,9 @@ fun ScheduleScreen(
                         DropdownMenuItem(
                             text = { Text(opcao.nome) },
                             onClick = {
-                                servico = opcao.nome
+                                agendamentoViewModel.atualizarRascunho { draft ->
+                                    draft.copy(servico = opcao.nome)
+                                }
                                 menuServicosAberto = false
                             }
                         )
@@ -393,6 +446,22 @@ fun ScheduleScreen(
                 servicos.isEmpty() -> Text(stringResource(R.string.no_services), color = Color.Black)
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = rascunho.pacienteEhResponsavel,
+                    enabled = rascunhoPronto && !estado.salvando,
+                    onCheckedChange = { pacienteEhResponsavel ->
+                        agendamentoViewModel.atualizarRascunho { draft ->
+                            draft.copy(pacienteEhResponsavel = pacienteEhResponsavel)
+                        }
+                    }
+                )
+                Text(stringResource(R.string.appointment_for_self), color = Color.Black)
+            }
+
             estado.erroValidacao?.let {
                 Text(stringResource(it.recurso), color = MaterialTheme.colorScheme.error)
             }
@@ -404,11 +473,15 @@ fun ScheduleScreen(
                 onClick = {
                     agendamentoViewModel.salvar(
                         Agendamento(
-                            nome = nome.trim(),
-                            data = data,
-                            cartaoSUS = sus,
-                            horario = hora,
-                            servico = servico
+                            nome = rascunho.nomePaciente.trim(),
+                            data = rascunho.data,
+                            cartaoSUS = rascunho.cartaoSUS,
+                            horario = rascunho.horario,
+                            servico = rascunho.servico,
+                            responsavelUid = usuarioResponsavel?.id,
+                            responsavelNome = usuarioResponsavel?.nome,
+                            responsavelEmail = usuarioResponsavel?.email,
+                            pacienteEhResponsavel = rascunho.pacienteEhResponsavel
                         ),
                         servicos.map { it.nome }.toSet()
                     )
@@ -417,7 +490,8 @@ fun ScheduleScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = accessibleButtonColor()),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, accessiblePrimaryColor()),
-                enabled = !estado.salvando && !carregandoServicos && !erroAoCarregarServicos && servicos.isNotEmpty()
+                enabled = rascunhoPronto && !estado.salvando && !carregandoServicos &&
+                    !erroAoCarregarServicos && servicos.isNotEmpty()
             ) {
                 Text(
                     if (estado.salvando) stringResource(R.string.appointment_saving)
@@ -427,7 +501,44 @@ fun ScheduleScreen(
                     color = Color.Black
                 )
             }
+
+            if (
+                rascunho.nomePaciente.isNotBlank() || rascunho.cartaoSUS.isNotBlank() ||
+                rascunho.data.isNotBlank() || rascunho.horario.isNotBlank() ||
+                rascunho.servico.isNotBlank()
+            ) {
+                TextButton(
+                    onClick = { confirmarDescarte = true },
+                    enabled = rascunhoPronto && !estado.salvando,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.discard_appointment_draft))
+                }
+            }
         }
+    }
+
+    if (confirmarDescarte) {
+        AlertDialog(
+            onDismissRequest = { confirmarDescarte = false },
+            title = { Text(stringResource(R.string.discard_draft_title)) },
+            text = { Text(stringResource(R.string.discard_draft_confirmation)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmarDescarte = false
+                        agendamentoViewModel.descartarRascunho()
+                    }
+                ) {
+                    Text(stringResource(R.string.discard))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarDescarte = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 
@@ -702,7 +813,13 @@ fun MyAppointmentsScreen(
 // --- TELA DE PERFIL ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(navController: NavController, ultimoAgendamento: Agendamento?) {
+fun ProfileScreen(
+    navController: NavController,
+    ultimoAgendamento: Agendamento?,
+    estadoAutenticacao: EstadoAutenticacao,
+    onEntrar: () -> Unit,
+    onSair: () -> Unit
+) {
     Scaffold(
         containerColor = Color.White,
         topBar = {
@@ -730,11 +847,64 @@ fun ProfileScreen(navController: NavController, ultimoAgendamento: Agendamento?)
             }
             
             Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                stringResource(R.string.no_profile_data),
-                color = Color.Black,
-                textAlign = TextAlign.Center
-            )
+            val usuario = estadoAutenticacao.usuario
+            if (usuario != null) {
+                Text(
+                    usuario.nome ?: stringResource(R.string.google_account),
+                    color = Color.Black,
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold
+                )
+                usuario.email?.let { email ->
+                    Text(email, color = Color.Black, textAlign = TextAlign.Center)
+                }
+                TextButton(
+                    onClick = onSair,
+                    enabled = !estadoAutenticacao.processando
+                ) {
+                    Text(stringResource(R.string.sign_out))
+                }
+            } else {
+                Text(
+                    if (estadoAutenticacao.configurada) {
+                        stringResource(R.string.no_profile_data)
+                    } else {
+                        stringResource(R.string.google_auth_not_configured)
+                    },
+                    color = Color.Black,
+                    textAlign = TextAlign.Center
+                )
+                Button(
+                    onClick = onEntrar,
+                    enabled = estadoAutenticacao.configurada && !estadoAutenticacao.processando
+                ) {
+                    Text(
+                        if (estadoAutenticacao.processando) {
+                            stringResource(R.string.google_auth_in_progress)
+                        } else {
+                            stringResource(R.string.sign_in_with_google)
+                        }
+                    )
+                }
+            }
+            when (estadoAutenticacao.erro) {
+                FalhaAutenticacao.CONFIGURACAO -> Text(
+                    stringResource(R.string.google_auth_not_configured),
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+                FalhaAutenticacao.SEM_INTERNET -> Text(
+                    stringResource(R.string.google_auth_offline),
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+                FalhaAutenticacao.GENERICA -> Text(
+                    stringResource(R.string.google_auth_error),
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+                null -> Unit
+            }
             
             Spacer(modifier = Modifier.height(40.dp))
             
