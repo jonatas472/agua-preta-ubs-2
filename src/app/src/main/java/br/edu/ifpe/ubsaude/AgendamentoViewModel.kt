@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 data class EstadoAgendamento(
     val agendamentoSalvo: Agendamento? = null,
@@ -22,6 +23,9 @@ data class EstadoAgendamento(
 
 /** Coordena a leitura e a persistência de agendamentos no Room. */
 class AgendamentoViewModel(private val repository: AgendamentoRepository) : ViewModel() {
+    private val _disponibilidadeDia = MutableStateFlow<DiaDisponibilidade?>(null)
+    val disponibilidadeDia: StateFlow<DiaDisponibilidade?> = _disponibilidadeDia.asStateFlow()
+
     private val _erroAoCarregar = MutableStateFlow(false)
     val erroAoCarregar: StateFlow<Boolean> = _erroAoCarregar.asStateFlow()
 
@@ -67,6 +71,32 @@ class AgendamentoViewModel(private val repository: AgendamentoRepository) : View
             return
         }
 
+        val dia = DisponibilidadeUbs.consultarDia(
+            servico = agendamento.servico,
+            data = agendamento.data,
+            agendamentos = agendamentos.value,
+            hoje = Calendar.getInstance()
+        )
+        _disponibilidadeDia.value = dia
+
+        val horarioSelecionado = dia.horarios.find { it.horario == agendamento.horario }
+        if (
+            dia.status == StatusDiaDisponibilidade.PASSADO ||
+            dia.status == StatusDiaDisponibilidade.DATA_BLOQUEADA ||
+            dia.status == StatusDiaDisponibilidade.SEM_ATENDIMENTO
+        ) {
+            _estado.value = EstadoAgendamento(erroValidacao = AgendamentoValidation.Erro.DATA_INDISPONIVEL)
+            return
+        }
+        if (horarioSelecionado?.status == StatusHorarioDisponibilidade.OCUPADO) {
+            _estado.value = EstadoAgendamento(erroValidacao = AgendamentoValidation.Erro.HORARIO_OCUPADO)
+            return
+        }
+        if (horarioSelecionado?.status != StatusHorarioDisponibilidade.LIVRE) {
+            _estado.value = EstadoAgendamento(erroValidacao = AgendamentoValidation.Erro.HORARIO)
+            return
+        }
+
         _estado.value = EstadoAgendamento(salvando = true)
         viewModelScope.launch {
             try {
@@ -87,6 +117,20 @@ class AgendamentoViewModel(private val repository: AgendamentoRepository) : View
                 }
             }
         }
+    }
+
+    /** Atualiza o resultado disponível para consulta pela tela de agendamento. */
+    fun atualizarDisponibilidade(
+        servico: String,
+        data: String,
+        hoje: Calendar = Calendar.getInstance()
+    ) {
+        _disponibilidadeDia.value = DisponibilidadeUbs.consultarDia(
+            servico,
+            data,
+            agendamentos.value,
+            hoje
+        )
     }
 
     private companion object {
