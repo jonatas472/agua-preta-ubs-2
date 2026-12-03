@@ -5,10 +5,14 @@ import androidx.compose.ui.graphics.Color
 // Paleta de cores do app UBS+ (Grupo Apollo)
 // Ajustado para Fundo Branco e Letras Pretas conforme Protótipo V2
 
-val GreenPrimary = Color(0xFF668D3D)
-val GreenSecondary = Color(0xFF4C6B2E)
-val GreenTertiary = Color(0xFF81B04D)
-val GreenLight = Color(0xFFF1F8E9) // Verde bem claro para botões e realces
+val GreenPrimary = Color(0xFF4F7A32)
+val GreenSecondary = Color(0xFF355D27)
+val GreenTertiary = Color(0xFF739F4D)
+val GreenLight = Color(0xFFEAF4E3)
+val SurfaceVariant = Color(0xFFF4F7F2)
+val Outline = Color(0xFFB8C2B1)
+val Error = Color(0xFFB42318)
+val Success = Color(0xFF2E7D32)
 
 // Cores de Fundo e Superfície (Puro Branco)
 val LightBackground = Color(0xFFFFFFFF)
