@@ -29,6 +29,8 @@
     <string name="error_date_invalid">Informe uma data válida no formato DD/MM/AAAA.</string>
     <string name="error_time_invalid">Informe um horário válido no formato HH:MM.</string>
     <string name="error_service_required">Selecione um serviço da lista.</string>
+    <string name="error_date_unavailable">Esta data não está disponível na simulação. Escolha outra data.</string>
+    <string name="error_time_occupied">Este horário já está ocupado neste aparelho.</string>
     <string name="error_saving_appointment">Não foi possível salvar o agendamento. Tente novamente.</string>
     <string name="error_save_appointment">Não foi possível salvar o agendamento. Tente novamente.</string>
     <string name="loading_appointments">Carregando agendamentos...</string>
