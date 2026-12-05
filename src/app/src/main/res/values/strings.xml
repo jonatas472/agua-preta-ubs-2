@@ -1,0 +1,106 @@
+<resources>
+    <string name="app_name">UBS+</string>
+    <string name="welcome_message">Bem-vindo ao UBS+</string>
+    <string name="menu_title">O que você precisa hoje?</string>
+
+    <!-- Header Labels -->
+    <string name="header_unit">UBS • Água Preta</string>
+    <string name="header_location">Água Preta - Pernambuco</string>
+
+    <!-- Menu Buttons & Actions -->
+    <string name="btn_schedule">Agendar Consulta</string>
+    <string name="btn_services">Serviços e Horários</string>
+    <string name="btn_vaccines">Verdade ou Mito (Vacinas)</string>
+    <string name="btn_my_schedules">Meus Agendamentos</string>
+    <string name="btn_accessibility">Acessibilidade</string>
+    <string name="btn_profile">Perfil</string>
+
+    <!-- Appointment Form -->
+    <string name="label_name">Nome Completo</string>
+    <string name="label_sus">Número do Cartão SUS</string>
+    <string name="label_date">Data</string>
+    <string name="label_time">Horário</string>
+    <string name="label_service">Serviço</string>
+    <string name="btn_confirm_schedule">Confirmar agendamento</string>
+    <string name="schedule_description">Preencha os dados abaixo para marcar sua consulta na UBS de Água Preta.</string>
+    <string name="error_empty_fields">Por favor, preencha todos os campos corretamente para realizar o agendamento.</string>
+    <string name="error_name_required">Informe o nome completo.</string>
+    <string name="error_sus_invalid">Informe os 15 dígitos do Cartão SUS.</string>
+    <string name="error_date_invalid">Informe uma data válida no formato DD/MM/AAAA.</string>
+    <string name="error_time_invalid">Informe um horário válido no formato HH:MM.</string>
+    <string name="error_service_required">Selecione um serviço da lista.</string>
+    <string name="error_date_unavailable">Esta data não está disponível na simulação. Escolha outra data.</string>
+    <string name="error_time_occupied">Este horário já está ocupado neste aparelho.</string>
+    <string name="error_saving_appointment">Não foi possível salvar o agendamento. Tente novamente.</string>
+    <string name="error_save_appointment">Não foi possível salvar o agendamento. Tente novamente.</string>
+    <string name="loading_appointments">Carregando agendamentos...</string>
+    <string name="error_loading_appointments">Não foi possível carregar os agendamentos. Tente novamente mais tarde.</string>
+    <string name="btn_retry">Tentar novamente</string>
+    <string name="appointment_saving">Salvando...</string>
+    <string name="saving_appointment">Salvando...</string>
+    <string name="appointment_for_self">O paciente sou eu</string>
+    <string name="discard_appointment_draft">Descartar rascunho</string>
+    <string name="discard_draft_title">Descartar rascunho?</string>
+    <string name="discard_draft_confirmation">Os dados preenchidos serão removidos deste aparelho.</string>
+    <string name="discard">Descartar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="error_appointment_draft">Não foi possível acessar o rascunho do agendamento. As alterações podem não ser salvas.</string>
+    <string name="placeholder_name">Ex.: Maria da Silva</string>
+    <string name="placeholder_sus">15 dígitos</string>
+    <string name="placeholder_date">DD/MM/AAAA</string>
+    <string name="placeholder_time">HH:MM</string>
+
+    <!-- Appointment details -->
+    <string name="confirmation_service">Serviço: %1$s</string>
+    <string name="confirmation_date">Data: %1$s</string>
+    <string name="confirmation_time">Horário: %1$s</string>
+    <string name="appointment_patient">Paciente: %1$s</string>
+    <string name="appointment_service">Serviço: %1$s</string>
+    <string name="appointment_sus">Cartão SUS: %1$s</string>
+    <string name="appointment_date">Data: %1$s</string>
+    <string name="appointment_time">Horário: %1$s</string>
+    <string name="appointment_date_time">Agendado para: %1$s - %2$s</string>
+
+    <!-- Success Screen -->
+    <string name="title_confirmed">Solicitação salva</string>
+    <string name="text_confirmed">O pedido foi salvo neste aparelho. Confirme a disponibilidade diretamente com a UBS Água Preta.</string>
+    <string name="card_summary">Resumo do agendamento</string>
+    <string name="no_profile_data">Os dados do perfil aparecem após o primeiro agendamento.</string>
+    <string name="google_account">Conta Google</string>
+    <string name="sign_in_with_google">Entrar com Google</string>
+    <string name="sign_out">Sair da conta</string>
+    <string name="google_auth_in_progress">Conectando...</string>
+    <string name="google_auth_not_configured">A autenticação Google ainda não foi configurada para este aplicativo.</string>
+    <string name="google_auth_offline">Sem conexão com a internet. Verifique a rede e tente novamente.</string>
+    <string name="google_auth_error">Não foi possível autenticar a conta Google. Tente novamente.</string>
+    <string name="no_last_appointment">Nenhum agendamento salvo.</string>
+    <string name="last_appointment">Último agendamento</string>
+    <string name="btn_back_home">Voltar ao início</string>
+
+    <!-- Services Screen -->
+    <string name="services_title">Serviços e horários</string>
+    <string name="loading_services">Carregando serviços...</string>
+    <string name="error_loading_services">Não foi possível carregar os serviços. Tente novamente mais tarde.</string>
+    <string name="no_services">Nenhum serviço disponível.</string>
+
+    <!-- Vaccines Screen -->
+    <string name="vaccines_title">Mural: Verdade ou Mito</string>
+    <string name="label_result">Resultado:</string>
+    <string name="label_explanation">Explicação:</string>
+
+    <!-- Appointments Screen -->
+    <string name="my_schedules_title">Meus agendamentos</string>
+    <string name="no_schedules">Nenhum agendamento encontrado.</string>
+    <string name="next_schedule">Próximo Agendamento</string>
+
+    <!-- Accessibility -->
+    <string name="accessibility_enlarge_text">Texto ampliado</string>
+    <string name="accessibility_high_contrast">Alto contraste</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Início</string>
+    <string name="nav_schedules">Agendamentos</string>
+    <string name="nav_services">Serviços</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="back">Voltar</string>
+</resources>
