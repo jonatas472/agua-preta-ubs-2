@@ -32,8 +32,6 @@ class AgendamentoViewModel(private val repository: AgendamentoRepository) : View
     private val _disponibilidadeDia = MutableStateFlow<DiaDisponibilidade?>(null)
     val disponibilidadeDia: StateFlow<DiaDisponibilidade?> = _disponibilidadeDia.asStateFlow()
 
-    private val _erroAoCarregar = MutableStateFlow(false)
-    val erroAoCarregar: StateFlow<Boolean> = _erroAoCarregar.asStateFlow()
     private val _uiState =
         MutableStateFlow<UiState<List<Agendamento>>>(UiState.Carregando)
     val uiState: StateFlow<UiState<List<Agendamento>>> = _uiState.asStateFlow()

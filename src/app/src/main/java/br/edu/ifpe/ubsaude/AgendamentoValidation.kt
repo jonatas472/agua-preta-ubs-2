@@ -2,6 +2,7 @@ package br.edu.ifpe.ubsaude
 
 import java.text.SimpleDateFormat
 import java.text.ParseException
+import java.util.Calendar
 import java.util.Locale
 
 /** Reúne validações independentes da interface para impedir agendamentos incompletos. */
@@ -49,6 +50,20 @@ object AgendamentoValidation {
     fun formatarHorario(valor: String): String {
         val digitos = valor.filter(Char::isDigit).take(4)
         return if (digitos.length <= 2) digitos else "${digitos.take(2)}:${digitos.drop(2)}"
+    }
+
+    /** Confere se a data existe e não pertence ao passado. */
+    fun ehDataAtualOuFutura(data: String, hoje: Calendar = Calendar.getInstance()): Boolean {
+        if (!dataValida(data)) return false
+        val formato = SimpleDateFormat("dd/MM/yyyy", Locale.ROOT).apply { isLenient = false }
+        val informada = formato.parse(data) ?: return false
+        val inicioHoje = (hoje.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return !informada.before(inicioHoje.time)
     }
 
     /** Confere formato e existência real da data, sem aceitar dias fora do calendário. */

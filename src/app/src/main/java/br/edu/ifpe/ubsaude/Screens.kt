@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,16 +26,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.collect
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 
 /**
@@ -260,10 +268,40 @@ fun ScheduleScreen(
 ) {
     var menuServicosAberto by remember { mutableStateOf(false) }
     var confirmarDescarte by remember { mutableStateOf(false) }
+    var calendarioAberto by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     val rascunho by agendamentoViewModel.rascunho.collectAsState()
     val rascunhoPronto by agendamentoViewModel.rascunhoPronto.collectAsState()
     val erroRascunho by agendamentoViewModel.erroRascunho.collectAsState()
     val estado by agendamentoViewModel.estado.collectAsState()
+    val disponibilidadeDia by agendamentoViewModel.disponibilidadeDia.collectAsState()
+    val hojeUtc = lembrarInicioDoDiaUtc()
+    val selectableDates = remember(rascunho.servico, agendamentoViewModel.agendamentos.value) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                if (utcTimeMillis < hojeUtc || rascunho.servico.isBlank()) return false
+                val data = formatarDataUtc(utcTimeMillis)
+                val dia = DisponibilidadeUbs.consultarDia(
+                    servico = rascunho.servico,
+                    data = data,
+                    agendamentos = agendamentoViewModel.agendamentos.value
+                )
+                return dia.status == StatusDiaDisponibilidade.DISPONIVEL
+            }
+
+            override fun isSelectableYear(year: Int): Boolean =
+                year >= Calendar.getInstance().get(Calendar.YEAR)
+        }
+    }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = hojeUtc,
+        selectableDates = selectableDates
+    )
+    val horariosDaDataSelecionada = disponibilidadeDia?.horarios.orEmpty()
+    val horarioSelecionadoDisponivel = horariosDaDataSelecionada.any {
+        it.horario == rascunho.horario &&
+            it.status == StatusHorarioDisponibilidade.LIVRE
+    }
 
     LaunchedEffect(agendamentoViewModel) {
         agendamentoViewModel.limparResultado()
@@ -273,6 +311,14 @@ fun ScheduleScreen(
                     launchSingleTop = true
                 }
             }
+        }
+    }
+    LaunchedEffect(rascunho.servico, rascunho.data) {
+        if (rascunho.servico.isNotBlank() && rascunho.data.isNotBlank()) {
+            agendamentoViewModel.atualizarDisponibilidade(
+                servico = rascunho.servico,
+                data = rascunho.data
+            )
         }
     }
 
@@ -292,6 +338,9 @@ fun ScheduleScreen(
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).background(Color.White)
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { focusManager.clearFocus() })
+                }
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -313,6 +362,10 @@ fun ScheduleScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = rascunhoPronto && !estado.salvando,
                 shape = RoundedCornerShape(12.dp),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Next
+                ),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.Black,
                     unfocusedTextColor = Color.Black,
@@ -337,7 +390,10 @@ fun ScheduleScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = rascunhoPronto && !estado.salvando,
                 shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.Black, 
                     unfocusedTextColor = Color.Black,
@@ -347,51 +403,66 @@ fun ScheduleScreen(
                 leadingIcon = { Icon(Icons.Default.AccountBox, contentDescription = null, tint = accessiblePrimaryColor()) }
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = rascunho.data,
-                    onValueChange = {
-                        val data = AgendamentoValidation.formatarData(it)
-                        agendamentoViewModel.atualizarRascunho { draft ->
-                            draft.copy(data = data)
-                        }
-                    },
-                    label = { Text(stringResource(R.string.label_date), color = Color.Black) },
-                    placeholder = { Text(stringResource(R.string.placeholder_date)) },
-                    modifier = Modifier.weight(1f),
-                    enabled = rascunhoPronto && !estado.salvando,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.Black, 
-                        unfocusedTextColor = Color.Black,
-                        focusedLabelColor = Color.Black,
-                        unfocusedLabelColor = Color.Black
-                    ),
-                    leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = accessiblePrimaryColor()) }
-                )
-                OutlinedTextField(
-                    value = rascunho.horario,
-                    onValueChange = {
-                        val horario = AgendamentoValidation.formatarHorario(it)
-                        agendamentoViewModel.atualizarRascunho { draft ->
-                            draft.copy(horario = horario)
-                        }
-                    },
-                    label = { Text(stringResource(R.string.label_time), color = Color.Black) },
-                    placeholder = { Text(stringResource(R.string.placeholder_time)) },
-                    modifier = Modifier.weight(1f),
-                    enabled = rascunhoPronto && !estado.salvando,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.Black, 
-                        unfocusedTextColor = Color.Black,
-                        focusedLabelColor = Color.Black,
-                        unfocusedLabelColor = Color.Black
-                    ),
-                    leadingIcon = { Icon(Icons.Default.Notifications, contentDescription = null, tint = accessiblePrimaryColor()) }
-                )
+            OutlinedTextField(
+                value = rascunho.data,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.label_date), color = Color.Black) },
+                placeholder = { Text("Selecione no calendário") },
+                modifier = Modifier.fillMaxWidth().clickable {
+                    if (rascunhoPronto && !estado.salvando) calendarioAberto = true
+                },
+                enabled = rascunhoPronto && !estado.salvando,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.Black,
+                    unfocusedTextColor = Color.Black,
+                    focusedLabelColor = Color.Black,
+                    unfocusedLabelColor = Color.Black
+                ),
+                leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = accessiblePrimaryColor()) },
+                trailingIcon = {
+                    IconButton(onClick = { calendarioAberto = true }) {
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = "Abrir calendário")
+                    }
+                }
+            )
+
+            Text(
+                stringResource(R.string.label_time),
+                color = Color.Black,
+                fontWeight = FontWeight.Bold
+            )
+            if (rascunho.data.isBlank()) {
+                Text("Selecione uma data para consultar os horários.", color = Color.Black)
+            } else if (horariosDaDataSelecionada.isEmpty()) {
+                Text("Não há horários disponíveis para esta data.", color = MaterialTheme.colorScheme.error)
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    horariosDaDataSelecionada.forEach { opcao ->
+                        val selecionado = rascunho.horario == opcao.horario
+                        FilterChip(
+                            selected = selecionado,
+                            enabled = opcao.status == StatusHorarioDisponibilidade.LIVRE &&
+                                rascunhoPronto && !estado.salvando,
+                            onClick = {
+                                agendamentoViewModel.atualizarRascunho { draft ->
+                                    draft.copy(horario = opcao.horario)
+                                }
+                            },
+                            label = { Text(opcao.horario) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = accessibleButtonColor(),
+                                selectedLabelColor = Color.Black,
+                                disabledContainerColor = Color(0xFFE0E0E0),
+                                disabledLabelColor = Color.DarkGray
+                            )
+                        )
+                    }
+                }
             }
 
             Box {
@@ -445,20 +516,65 @@ fun ScheduleScreen(
                 servicos.isEmpty() -> Text(stringResource(R.string.no_services), color = Color.Black)
             }
 
+            Text(
+                "Quem será atendido?",
+                color = Color.Black,
+                fontWeight = FontWeight.Bold
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Checkbox(
-                    checked = rascunho.pacienteEhResponsavel,
+                FilterChip(
+                    selected = rascunho.pacienteEhResponsavel,
                     enabled = rascunhoPronto && !estado.salvando,
-                    onCheckedChange = { pacienteEhResponsavel ->
+                    onClick = {
                         agendamentoViewModel.atualizarRascunho { draft ->
-                            draft.copy(pacienteEhResponsavel = pacienteEhResponsavel)
+                            draft.copy(pacienteEhResponsavel = true)
+                        }
+                    },
+                    label = { Text("Agendar para mim") }
+                )
+                FilterChip(
+                    selected = !rascunho.pacienteEhResponsavel,
+                    enabled = rascunhoPronto && !estado.salvando,
+                    onClick = {
+                        agendamentoViewModel.atualizarRascunho { draft ->
+                            draft.copy(pacienteEhResponsavel = false)
+                        }
+                    },
+                    label = { Text("Agendar para outra pessoa") }
+                )
+            }
+
+            if (!rascunho.pacienteEhResponsavel) {
+                UbsCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Responsável", fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text(
+                            usuarioResponsavel?.nome ?: "Conta não identificada",
+                            color = Color.Black
+                        )
+                        usuarioResponsavel?.email?.let {
+                            Text(it, color = Color.Black)
                         }
                     }
-                )
-                Text(stringResource(R.string.appointment_for_self), color = Color.Black)
+                }
+                UbsCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Dados do paciente", fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text(
+                            "Preencha nome e Cartão SUS nos campos acima.",
+                            color = Color.Black
+                        )
+                    }
+                }
             }
 
             estado.erroValidacao?.let {
@@ -484,16 +600,13 @@ fun ScheduleScreen(
                         ),
                         servicos.map { it.nome }.toSet()
                     )
-
-                enabled = !estado.salvando && !carregandoServicos && !erroAoCarregarServicos && servicos.isNotEmpty()
-
+                },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accessibleButtonColor()),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, accessiblePrimaryColor()),
                 enabled = rascunhoPronto && !estado.salvando && !carregandoServicos &&
-                    !erroAoCarregarServicos && servicos.isNotEmpty()
-
+                    !erroAoCarregarServicos && servicos.isNotEmpty() &&
+                    rascunho.data.isNotBlank() &&
+                    disponibilidadeDia?.status == StatusDiaDisponibilidade.DISPONIVEL &&
+                    horarioSelecionadoDisponivel
             ) {
                 Text(
                     if (estado.salvando) stringResource(R.string.appointment_saving)
@@ -520,6 +633,39 @@ fun ScheduleScreen(
         }
     }
 
+    if (calendarioAberto) {
+        DatePickerDialog(
+            onDismissRequest = { calendarioAberto = false },
+            confirmButton = {
+                TextButton(
+                    enabled = datePickerState.selectedDateMillis != null,
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val data = formatarDataUtc(millis)
+                            agendamentoViewModel.atualizarRascunho { draft ->
+                                draft.copy(data = data, horario = "")
+                            }
+                        }
+                        calendarioAberto = false
+                    }
+                ) {
+                    Text("Confirmar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { calendarioAberto = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                title = { Text("Selecione a data", modifier = Modifier.padding(16.dp)) },
+                headline = null
+            )
+        }
+    }
+
     if (confirmarDescarte) {
         AlertDialog(
             onDismissRequest = { confirmarDescarte = false },
@@ -542,6 +688,26 @@ fun ScheduleScreen(
             }
         )
     }
+}
+
+@Composable
+private fun lembrarInicioDoDiaUtc(): Long {
+    val hoje = remember {
+        Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    return hoje
+}
+
+private fun formatarDataUtc(millis: Long): String {
+    val formato = SimpleDateFormat("dd/MM/yyyy", Locale.ROOT).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    return formato.format(millis)
 }
 
 // --- TELA DE CONFIRMAÇÃO ---
