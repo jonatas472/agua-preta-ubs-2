@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -275,8 +277,9 @@ fun ScheduleScreen(
     val erroRascunho by agendamentoViewModel.erroRascunho.collectAsState()
     val estado by agendamentoViewModel.estado.collectAsState()
     val disponibilidadeDia by agendamentoViewModel.disponibilidadeDia.collectAsState()
+    val agendamentos by agendamentoViewModel.agendamentos.collectAsState()
     val hojeUtc = lembrarInicioDoDiaUtc()
-    val selectableDates = remember(rascunho.servico, agendamentoViewModel.agendamentos.value) {
+    val selectableDates = remember(rascunho.servico, agendamentos) {
         object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                 if (utcTimeMillis < hojeUtc || rascunho.servico.isBlank()) return false
@@ -284,7 +287,7 @@ fun ScheduleScreen(
                 val dia = DisponibilidadeUbs.consultarDia(
                     servico = rascunho.servico,
                     data = data,
-                    agendamentos = agendamentoViewModel.agendamentos.value
+                    agendamentos = agendamentos
                 )
                 return dia.status == StatusDiaDisponibilidade.DISPONIVEL
             }
@@ -366,6 +369,9 @@ fun ScheduleScreen(
                     keyboardType = KeyboardType.Text,
                     imeAction = ImeAction.Next
                 ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                ),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.Black,
                     unfocusedTextColor = Color.Black,
@@ -393,6 +399,9 @@ fun ScheduleScreen(
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { focusManager.clearFocus() }
                 ),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.Black, 
@@ -435,7 +444,10 @@ fun ScheduleScreen(
             )
             if (rascunho.data.isBlank()) {
                 Text("Selecione uma data para consultar os horários.", color = Color.Black)
-            } else if (horariosDaDataSelecionada.isEmpty()) {
+            } else if (
+                horariosDaDataSelecionada.isEmpty() ||
+                horariosDaDataSelecionada.all { it.status != StatusHorarioDisponibilidade.LIVRE }
+            ) {
                 Text("Não há horários disponíveis para esta data.", color = MaterialTheme.colorScheme.error)
             } else {
                 FlowRow(
@@ -498,7 +510,11 @@ fun ScheduleScreen(
                             text = { Text(opcao.nome) },
                             onClick = {
                                 agendamentoViewModel.atualizarRascunho { draft ->
-                                    draft.copy(servico = opcao.nome)
+                                    draft.copy(
+                                        servico = opcao.nome,
+                                        data = if (draft.servico == opcao.nome) draft.data else "",
+                                        horario = if (draft.servico == opcao.nome) draft.horario else ""
+                                    )
                                 }
                                 menuServicosAberto = false
                             }
@@ -603,10 +619,7 @@ fun ScheduleScreen(
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 enabled = rascunhoPronto && !estado.salvando && !carregandoServicos &&
-                    !erroAoCarregarServicos && servicos.isNotEmpty() &&
-                    rascunho.data.isNotBlank() &&
-                    disponibilidadeDia?.status == StatusDiaDisponibilidade.DISPONIVEL &&
-                    horarioSelecionadoDisponivel
+                    !erroAoCarregarServicos && servicos.isNotEmpty()
             ) {
                 Text(
                     if (estado.salvando) stringResource(R.string.appointment_saving)
