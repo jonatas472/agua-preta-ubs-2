@@ -77,6 +77,18 @@ class DisponibilidadeUbsTest {
     }
 
     @Test
+    fun acceptsOnlyExactlyMatchingFreeSlots() {
+        val horarios = listOf(
+            HorarioDisponivel("09:00", StatusHorarioDisponibilidade.LIVRE),
+            HorarioDisponivel("09:30", StatusHorarioDisponibilidade.OCUPADO)
+        )
+
+        assertTrue(DisponibilidadeUbs.horarioEstaLivre("09:00", horarios))
+        assertEquals(false, DisponibilidadeUbs.horarioEstaLivre("09:15", horarios))
+        assertEquals(false, DisponibilidadeUbs.horarioEstaLivre("09:30", horarios))
+    }
+
+    @Test
     fun bloqueiaDatasPassadas() {
         val resultado = DisponibilidadeUbs.consultarDia(
             "Vacinação",

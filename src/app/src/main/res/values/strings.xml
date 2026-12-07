@@ -49,6 +49,16 @@
     <string name="placeholder_sus">15 dígitos</string>
     <string name="placeholder_date">DD/MM/AAAA</string>
     <string name="placeholder_time">HH:MM</string>
+    <string name="date_picker_placeholder">Selecione no calendário</string>
+    <string name="select_date_accessibility">Selecionar data: %1$s</string>
+    <string name="time_picker_placeholder">Selecione no relógio</string>
+    <string name="time_picker_title">Selecione o horário</string>
+    <string name="select_time_accessibility">Selecionar horário: %1$s</string>
+    <string name="time_picker_select_date">Selecione um serviço e uma data para consultar os horários disponíveis.</string>
+    <string name="no_available_times">Não há horários disponíveis para esta data.</string>
+    <string name="time_not_available">Esse horário não está disponível. Escolha um dos horários livres para o serviço e a data.</string>
+    <string name="available_times">Horários disponíveis</string>
+    <string name="confirm">Confirmar</string>
 
     <!-- Appointment details -->
     <string name="confirmation_service">Serviço: %1$s</string>
@@ -70,7 +80,7 @@
     <string name="sign_in_with_google">Entrar com Google</string>
     <string name="sign_out">Sair da conta</string>
     <string name="google_auth_in_progress">Conectando...</string>
-    <string name="google_auth_not_configured">A autenticação Google ainda não foi configurada para este aplicativo.</string>
+    <string name="google_auth_not_configured">Login com Google indisponível: falta configurar o app no Firebase e incluir o google-services.json atualizado com o Client ID Web.</string>
     <string name="google_auth_offline">Sem conexão com a internet. Verifique a rede e tente novamente.</string>
     <string name="google_auth_error">Não foi possível autenticar a conta Google. Tente novamente.</string>
     <string name="no_last_appointment">Nenhum agendamento salvo.</string>

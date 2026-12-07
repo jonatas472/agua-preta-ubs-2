@@ -62,6 +62,11 @@ object DisponibilidadeUbs {
 
     val configuracao: Map<String, RegraDisponibilidade> = regrasDemonstrativas
 
+    fun horarioEstaLivre(horario: String, horarios: List<HorarioDisponivel>): Boolean =
+        horarios.any {
+            it.horario == horario && it.status == StatusHorarioDisponibilidade.LIVRE
+        }
+
     fun consultarDia(
         servico: String,
         data: String,

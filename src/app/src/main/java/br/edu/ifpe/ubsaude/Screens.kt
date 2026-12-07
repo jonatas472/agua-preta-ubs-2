@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -303,10 +306,8 @@ fun ScheduleScreen(
     val dataSelecionadaDisponivel = datePickerState.selectedDateMillis
         ?.let(selectableDates::isSelectableDate) == true
     val horariosDaDataSelecionada = disponibilidadeDia?.horarios.orEmpty()
-    val horarioSelecionadoDisponivel = horariosDaDataSelecionada.any {
-        it.horario == rascunho.horario &&
-            it.status == StatusHorarioDisponibilidade.LIVRE
-    }
+    val horarioSelecionadoDisponivel =
+        DisponibilidadeUbs.horarioEstaLivre(rascunho.horario, horariosDaDataSelecionada)
 
     LaunchedEffect(agendamentoViewModel) {
         agendamentoViewModel.limparResultado()
@@ -414,48 +415,91 @@ fun ScheduleScreen(
                 leadingIcon = { Icon(Icons.Default.AccountBox, contentDescription = null, tint = accessiblePrimaryColor()) }
             )
 
-            OutlinedTextField(
-                value = rascunho.data,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.label_date), color = Color.Black) },
-                placeholder = { Text("Selecione no calendário") },
-                modifier = Modifier.fillMaxWidth().clickable {
-                    if (rascunhoPronto && !estado.salvando) calendarioAberto = true
-                },
-                enabled = rascunhoPronto && !estado.salvando,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.Black,
-                    unfocusedTextColor = Color.Black,
-                    focusedLabelColor = Color.Black,
-                    unfocusedLabelColor = Color.Black
-                ),
-                leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = accessiblePrimaryColor()) },
-                trailingIcon = {
-                    IconButton(
-                        onClick = {
-                            if (rascunhoPronto && !estado.salvando) calendarioAberto = true
+            val descricaoCampoData = stringResource(
+                R.string.select_date_accessibility,
+                rascunho.data.ifBlank { stringResource(R.string.label_date) }
+            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = rascunho.data,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.label_date), color = Color.Black) },
+                    placeholder = { Text(stringResource(R.string.date_picker_placeholder)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = rascunhoPronto && !estado.salvando,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.Black,
+                        unfocusedTextColor = Color.Black,
+                        focusedLabelColor = Color.Black,
+                        unfocusedLabelColor = Color.Black
+                    ),
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.DateRange,
+                            contentDescription = null,
+                            tint = accessiblePrimaryColor()
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Default.ArrowDropDown,
+                            contentDescription = null,
+                            tint = accessiblePrimaryColor()
+                        )
+                    }
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable(
+                            enabled = rascunhoPronto && !estado.salvando,
+                            role = Role.Button,
+                            onClick = { calendarioAberto = true }
+                        )
+                        .testTag("appointment_date_field")
+                        .semantics {
+                            contentDescription = descricaoCampoData
                         }
-                    ) {
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = "Abrir calendário")
+                )
+            }
+
+            CampoHorarioAgendamento(
+                horario = rascunho.horario,
+                horarios = horariosDaDataSelecionada,
+                enabled = rascunhoPronto && !estado.salvando,
+                onHorarioSelecionado = { horario ->
+                    agendamentoViewModel.atualizarRascunho { draft ->
+                        draft.copy(horario = horario)
                     }
                 }
             )
-
-            Text(
-                stringResource(R.string.label_time),
-                color = Color.Black,
-                fontWeight = FontWeight.Bold
-            )
+            if (rascunho.horario.isNotBlank() && !horarioSelecionadoDisponivel) {
+                Text(
+                    stringResource(R.string.time_not_available),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
             if (rascunho.data.isBlank()) {
-                Text("Selecione uma data para consultar os horários.", color = Color.Black)
+                Text(
+                    stringResource(R.string.time_picker_select_date),
+                    color = Color.Black
+                )
             } else if (
                 horariosDaDataSelecionada.isEmpty() ||
                 horariosDaDataSelecionada.all { it.status != StatusHorarioDisponibilidade.LIVRE }
             ) {
-                Text("Não há horários disponíveis para esta data.", color = MaterialTheme.colorScheme.error)
+                Text(
+                    stringResource(R.string.no_available_times),
+                    color = MaterialTheme.colorScheme.error
+                )
             } else {
+                Text(
+                    stringResource(R.string.available_times),
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -704,6 +748,148 @@ fun ScheduleScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmarDescarte = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CampoHorarioAgendamento(
+    horario: String,
+    horarios: List<HorarioDisponivel>,
+    enabled: Boolean,
+    onHorarioSelecionado: (String) -> Unit
+) {
+    var seletorAberto by remember { mutableStateOf(false) }
+    val descricaoCampoHorario = stringResource(
+        R.string.select_time_accessibility,
+        horario.ifBlank { stringResource(R.string.label_time) }
+    )
+    val primeiroHorarioLivre = horarios.firstOrNull {
+        it.status == StatusHorarioDisponibilidade.LIVRE
+    }?.horario
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = horario,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.label_time), color = Color.Black) },
+            placeholder = { Text(stringResource(R.string.time_picker_placeholder)) },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.Black,
+                unfocusedTextColor = Color.Black,
+                focusedBorderColor = accessiblePrimaryColor(),
+                unfocusedBorderColor = Color.LightGray,
+                focusedLabelColor = Color.Black,
+                unfocusedLabelColor = Color.Black
+            ),
+            trailingIcon = {
+                Icon(
+                    Icons.Default.AccessTime,
+                    contentDescription = null,
+                    tint = accessiblePrimaryColor()
+                )
+            }
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = { seletorAberto = true }
+                )
+                .testTag("appointment_time_field")
+                .semantics {
+                    contentDescription = descricaoCampoHorario
+                }
+        )
+    }
+
+    if (seletorAberto) {
+        val horarioInicial = horario.takeIf {
+            DisponibilidadeUbs.horarioEstaLivre(it, horarios)
+        } ?: primeiroHorarioLivre
+        val partesHorario = horarioInicial?.split(":")
+        val horaInicial = partesHorario?.getOrNull(0)?.toIntOrNull() ?: 0
+        val minutoInicial = partesHorario?.getOrNull(1)?.toIntOrNull() ?: 0
+        val timePickerState = rememberTimePickerState(
+            initialHour = horaInicial,
+            initialMinute = minutoInicial,
+            is24Hour = true
+        )
+        val horarioDoRelogio = String.format(
+            Locale.ROOT,
+            "%02d:%02d",
+            timePickerState.hour,
+            timePickerState.minute
+        )
+        val horarioDisponivel = DisponibilidadeUbs.horarioEstaLivre(
+            horarioDoRelogio,
+            horarios
+        )
+        var tentouConfirmar by remember { mutableStateOf(false) }
+
+        LaunchedEffect(timePickerState.hour, timePickerState.minute) {
+            tentouConfirmar = false
+        }
+
+        AlertDialog(
+            onDismissRequest = { seletorAberto = false },
+            title = { Text(stringResource(R.string.time_picker_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (primeiroHorarioLivre == null) {
+                        Text(
+                            stringResource(
+                                if (horarios.isEmpty()) {
+                                    R.string.time_picker_select_date
+                                } else {
+                                    R.string.no_available_times
+                                }
+                            ),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else {
+                        TimePicker(state = timePickerState)
+                        if (tentouConfirmar && !horarioDisponivel) {
+                            Text(
+                                stringResource(R.string.time_not_available),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = primeiroHorarioLivre != null,
+                    onClick = {
+                        if (horarioDisponivel) {
+                            onHorarioSelecionado(horarioDoRelogio)
+                            seletorAberto = false
+                        } else {
+                            tentouConfirmar = true
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { seletorAberto = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -1032,25 +1218,41 @@ fun ProfileScreen(
                     Text(stringResource(R.string.sign_out))
                 }
             } else {
-                Text(
-                    if (estadoAutenticacao.configurada) {
-                        stringResource(R.string.no_profile_data)
-                    } else {
-                        stringResource(R.string.google_auth_not_configured)
-                    },
-                    color = Color.Black,
-                    textAlign = TextAlign.Center
-                )
-                Button(
-                    onClick = onEntrar,
-                    enabled = estadoAutenticacao.configurada && !estadoAutenticacao.processando
-                ) {
+                if (estadoAutenticacao.configurada) {
                     Text(
-                        if (estadoAutenticacao.processando) {
-                            stringResource(R.string.google_auth_in_progress)
-                        } else {
-                            stringResource(R.string.sign_in_with_google)
+                        stringResource(R.string.no_profile_data),
+                        color = Color.Black,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = onEntrar,
+                        enabled = !estadoAutenticacao.processando
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (estadoAutenticacao.processando) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp).testTag("google_sign_in_progress"),
+                                    color = Color.Black,
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                            Text(
+                                if (estadoAutenticacao.processando) {
+                                    stringResource(R.string.google_auth_in_progress)
+                                } else {
+                                    stringResource(R.string.sign_in_with_google)
+                                }
+                            )
                         }
+                    }
+                } else {
+                    Text(
+                        stringResource(R.string.google_auth_not_configured),
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
