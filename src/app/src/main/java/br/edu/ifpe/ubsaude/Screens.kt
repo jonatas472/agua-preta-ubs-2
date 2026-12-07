@@ -300,6 +300,8 @@ fun ScheduleScreen(
         initialSelectedDateMillis = hojeUtc,
         selectableDates = selectableDates
     )
+    val dataSelecionadaDisponivel = datePickerState.selectedDateMillis
+        ?.let(selectableDates::isSelectableDate) == true
     val horariosDaDataSelecionada = disponibilidadeDia?.horarios.orEmpty()
     val horarioSelecionadoDisponivel = horariosDaDataSelecionada.any {
         it.horario == rascunho.horario &&
@@ -431,7 +433,11 @@ fun ScheduleScreen(
                 ),
                 leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = accessiblePrimaryColor()) },
                 trailingIcon = {
-                    IconButton(onClick = { calendarioAberto = true }) {
+                    IconButton(
+                        onClick = {
+                            if (rascunhoPronto && !estado.salvando) calendarioAberto = true
+                        }
+                    ) {
                         Icon(Icons.Default.ArrowDropDown, contentDescription = "Abrir calendário")
                     }
                 }
@@ -651,15 +657,17 @@ fun ScheduleScreen(
             onDismissRequest = { calendarioAberto = false },
             confirmButton = {
                 TextButton(
-                    enabled = datePickerState.selectedDateMillis != null,
+                    enabled = dataSelecionadaDisponivel,
                     onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val data = formatarDataUtc(millis)
-                            agendamentoViewModel.atualizarRascunho { draft ->
-                                draft.copy(data = data, horario = "")
+                        if (dataSelecionadaDisponivel) {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                val data = formatarDataUtc(millis)
+                                agendamentoViewModel.atualizarRascunho { draft ->
+                                    draft.copy(data = data, horario = "")
+                                }
                             }
+                            calendarioAberto = false
                         }
-                        calendarioAberto = false
                     }
                 ) {
                     Text("Confirmar")
