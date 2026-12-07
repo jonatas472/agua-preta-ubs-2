@@ -1,10 +1,14 @@
 package br.edu.ifpe.ubsaude
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelStore
 import androidx.navigation.compose.rememberNavController
 import br.edu.ifpe.ubsaude.ui.theme.UBSTheme
@@ -38,6 +42,28 @@ class SchedulePickerInteractionTest {
     }
 
     @Test
+    fun tappingDateCalendarIconOpensMaterialDatePicker() {
+        createSchedule()
+
+        composeRule.onNodeWithTag("appointment_date_field").performTouchInput {
+            click(percentOffset(0.08f, 0.5f))
+        }
+
+        composeRule.onNodeWithText("Selecione a data").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingTimeClockIconOpensTimePicker() {
+        createSchedule()
+
+        composeRule.onNodeWithTag("appointment_time_field").performTouchInput {
+            click(percentOffset(0.92f, 0.5f))
+        }
+
+        composeRule.onNodeWithText("Selecione o horário").assertIsDisplayed()
+    }
+
+    @Test
     fun tappingTimeFieldOpensClockAndConfirmsAnAvailableSlot() {
         val viewModel = createSchedule()
         val horarioLivre = DisponibilidadeUbs.consultarDia(
@@ -54,7 +80,8 @@ class SchedulePickerInteractionTest {
             viewModel.rascunho.value.horario == horarioLivre
         }
         composeRule.onNodeWithTag("appointment_time_field").assertIsDisplayed()
-        composeRule.onNodeWithText(horarioLivre).assertIsDisplayed()
+        composeRule.onNodeWithTag("appointment_time_field")
+            .assertContentDescriptionEquals("Selecionar horário: $horarioLivre")
     }
 
     private fun createSchedule(): AgendamentoViewModel {

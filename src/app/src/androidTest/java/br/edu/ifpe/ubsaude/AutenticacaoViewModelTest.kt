@@ -1,6 +1,7 @@
 package br.edu.ifpe.ubsaude
 
 import android.app.Activity
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -40,7 +41,7 @@ class AutenticacaoViewModelTest {
         }
         val viewModel = criarViewModel(repository)
 
-        viewModel.entrar(Activity())
+        viewModel.entrar(criarActivity())
         repository.entradaIniciada.await()
         aguardar(viewModel) { !it.processando }
 
@@ -56,7 +57,7 @@ class AutenticacaoViewModelTest {
         }
         val viewModel = criarViewModel(repository)
 
-        viewModel.entrar(Activity())
+        viewModel.entrar(criarActivity())
         aguardar(viewModel) { !it.processando && it.erro != null }
         assertEquals(FalhaAutenticacao.SEM_INTERNET, viewModel.estado.value.erro)
 
@@ -69,6 +70,14 @@ class AutenticacaoViewModelTest {
         AutenticacaoViewModel(repository).also {
             viewModelStore.put("autenticacao", it)
         }
+
+    private fun criarActivity(): Activity {
+        var activity: Activity? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            activity = Activity()
+        }
+        return checkNotNull(activity)
+    }
 
     private suspend fun aguardar(
         viewModel: AutenticacaoViewModel,
