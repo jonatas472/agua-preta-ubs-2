@@ -5,10 +5,6 @@ plugins {
     alias(libs.plugins.google.services) apply false
 }
 
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
 android {
     namespace = "br.edu.ifpe.ubsaude"
     compileSdk = 37
